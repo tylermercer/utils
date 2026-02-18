@@ -7,10 +7,10 @@ export interface IStringCacheProvider extends ICacheProvider<string> {}
 export interface IStringCacheAdapter extends ICacheAdapter<string> {}
 
 class FileSystemStringCacheAdapter implements IStringCacheAdapter {
-    constructor(private basePath: string) { }
+    constructor(private basePath: string, private ext?: string) { }
 
     private getFilePath(namespace: string, key: string): string {
-        return path.join(this.basePath, namespace, `${key}.cache`);
+        return path.join(this.basePath, namespace, `${key}.${this.ext || 'cache'}`);
     }
 
     async ensureDirectoryExists(directory: string): Promise<void> {
@@ -96,7 +96,7 @@ class StringCacheProvider implements IStringCacheProvider {
     }
 }
 
-export function getFileSystemStringCache(namespace: string, basePath: string): StringCacheProvider {
-    const adapter = new FileSystemStringCacheAdapter(basePath);
+export function getFileSystemStringCache(namespace: string, basePath: string, ext: string): StringCacheProvider {
+    const adapter = new FileSystemStringCacheAdapter(basePath, ext);
     return new StringCacheProvider(namespace, adapter);
 }
