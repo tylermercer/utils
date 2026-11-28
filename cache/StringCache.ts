@@ -1,6 +1,7 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
 import type { ICacheAdapter, ICacheProvider } from './Cache';
+import { markUsed } from './pruneFileSystemCache';
 
 export interface IStringCacheProvider extends ICacheProvider<string> {}
 
@@ -32,7 +33,9 @@ class FileSystemStringCacheAdapter implements IStringCacheAdapter {
     async get(namespace: string, key: string): Promise<string> {
         const filePath = this.getFilePath(namespace, key);
         try {
-            return await fs.readFile(filePath, 'utf-8');
+            const value = await fs.readFile(filePath, 'utf-8');
+            await markUsed(filePath);
+            return value;
         } catch (error) {
             if ((error as any).code === 'ENOENT') return '';
             throw error;
@@ -43,6 +46,7 @@ class FileSystemStringCacheAdapter implements IStringCacheAdapter {
         const filePath = this.getFilePath(namespace, key);
         try {
             await fs.access(filePath);
+            await markUsed(filePath);
             return true;
         } catch (error) {
             return false;
@@ -96,7 +100,7 @@ class StringCacheProvider implements IStringCacheProvider {
     }
 }
 
-export function getFileSystemStringCache(namespace: string, basePath: string, ext: string): StringCacheProvider {
+export function getFileSystemStringCache(namespace: string, basePath: string, ext?: string): StringCacheProvider {
     const adapter = new FileSystemStringCacheAdapter(basePath, ext);
     return new StringCacheProvider(namespace, adapter);
 }

@@ -1,6 +1,7 @@
 import { promises as fs } from 'fs';
 import * as path from 'path';
 import type { ICacheAdapter, ICacheProvider } from './Cache';
+import { markUsed } from './pruneFileSystemCache';
 
 export interface IBufferCacheProvider extends ICacheProvider<Buffer> {}
 
@@ -32,7 +33,9 @@ class FileSystemBufferCacheAdapter implements IBufferCacheAdapter {
     async get(namespace: string, key: string): Promise<Buffer> {
         const filePath = this.getFilePath(namespace, key);
         try {
-            return await fs.readFile(filePath);
+            const value = await fs.readFile(filePath);
+            await markUsed(filePath);
+            return value;
         } catch (error) {
             if ((error as any).code === 'ENOENT') return Buffer.from('');
             throw error;
@@ -43,6 +46,7 @@ class FileSystemBufferCacheAdapter implements IBufferCacheAdapter {
         const filePath = this.getFilePath(namespace, key);
         try {
             await fs.access(filePath);
+            await markUsed(filePath);
             return true;
         } catch (error) {
             return false;
