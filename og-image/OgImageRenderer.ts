@@ -4,6 +4,7 @@ import { html as htmlToSatori } from "satori-html";
 import sharp from "sharp";
 import type { IBufferCacheProvider } from "../cache/BufferCache";
 import { generateCacheKey } from "../cache/generateCacheKey";
+import { decodeHtmlEntities } from "./decodeHtmlEntities";
 
 interface FontOptions {
     data: Buffer | ArrayBuffer;
@@ -78,7 +79,7 @@ export default class OgImageRenderer<T extends Partial<OgImageOptions>> {
     }
 
     private async htmlToImage(renderedHtml: string, dimensions: Dimensions, fonts: FontOptions[]) {
-        const svg = await satori(htmlToSatori(renderedHtml), {
+        const svg = await satori(decodeTextNodes(htmlToSatori(renderedHtml)) as VNode, {
             width: dimensions.width,
             height: dimensions.height,
             fonts,
@@ -107,4 +108,15 @@ export default class OgImageRenderer<T extends Partial<OgImageOptions>> {
 
         return `data:image/jpeg;base64,${base64Image}`
     }
+}
+
+type VNode = ReturnType<typeof htmlToSatori>;
+type Child = NonNullable<VNode["props"]["children"]>;
+
+/** satori-html keeps character references (`&#39;`) in text, so decode them for satori. */
+function decodeTextNodes(node: Child): Child {
+    if (typeof node === "string") return decodeHtmlEntities(node);
+    if (Array.isArray(node)) return node.map(child => decodeTextNodes(child) as VNode);
+    if (node.props.children !== undefined) node.props.children = decodeTextNodes(node.props.children);
+    return node;
 }
